@@ -5,34 +5,37 @@ using namespace std;
 
 char grid[21][11];
 int score = 0;
+int blockNum;
 
+vvc curBlock;
+int curX = 0, curY = 4;
 
 vvc T_Block = { // 3x3
-    {'.', '#', '.'},
-    {'#', '#', '#'},
+    {'.', 'T', '.'},
+    {'T', 'T', 'T'},
     {'.', '.', '.'}
 };
 
 vvc L_Block = { // 3x3
-    {'.', '#', '.'},
-    {'.', '#', '.'},
-    {'.', '#', '#'}
+    {'.', 'L', '.'},
+    {'.', 'L', '.'},
+    {'.', 'L', 'L'}
 };
 
 vvc O_Block = { // 2x2
-    {'#', '#'},
-    {'#', '#'}
+    {'O', 'O'},
+    {'O', 'O'}
 };
 
 vvc S_Block = { // 3x3
-    {'.', '#', '#'},
-    {'#', '#', '.'},
+    {'.', 'S', 'S'},
+    {'S', 'S', '.'},
     {'.', '.', '.'}
 };
 
 vvc I_Block = { // 4x4
     {'.', '.', '.', '.'},
-    {'#', '#', '#', '#'},
+    {'I', 'I', 'I', 'I'},
     {'.', '.', '.', '.'},
     {'.', '.', '.', '.'}
 };
@@ -41,8 +44,21 @@ vector<vvc> allBlocks = {
     T_Block, L_Block, O_Block, S_Block, I_Block
 };
 
-void rotate(){
-    return ;
+bool validMove(int nextX, int nextY){
+    int sz = curBlock.size();
+
+    for(int i = 0; i < sz; i++){
+        for(int j = 0; j < sz; j++){
+            if(curBlock[i][j] == '.') continue;
+
+            int boardX = nextX + i;
+            int boardY = nextY + j;
+
+            if(boardX < 0 || boardX >= 21 || boardY < 0 || boardY >= 11) return false;
+            if(grid[boardX][boardY] != '.') return false;
+        }
+    }
+    return true;
 }
 
 void drawnblock(){
@@ -57,21 +73,62 @@ void drawnblock(){
         4 = I --//-- 
     */
 
-    int blockNum = (int) distribution(generator);
-    int x = allBlocks[blockNum].size();
-    int y = allBlocks[blockNum][0].size();
+    blockNum = (int) distribution(generator);
+    curBlock = allBlocks[blockNum];
+    curX = 0; curY = 4;
+}
 
-    int placefromx = 1, placefromy = 4;
+void rotate(){
+    int sz = curBlock.size();
 
-    for(int i = 0; i < x; i++){
-        for(int j = 0; j < y; j++){
-            grid[placefromx + i][placefromy + j] = allBlocks[blockNum][i][j];
+    for(int i = 0; i < sz; i++){
+        for(int j = i + 1; j < sz; j++){
+            swap(curBlock[i][j], curBlock[j][i]);
+        }
+    }
+
+    for(int i = 0; i < sz; i++){
+        for(int j = 0; j < sz / 2; j++){
+            swap(curBlock[i][j], curBlock[i][sz - j - 1]);
+        }
+    }
+}
+
+void lockBlock(){
+    int sz = curBlock.size();
+    for(int i = 0; i < sz; i++){
+        for(int j = 0; j < sz; j++){
+            if(curBlock[i][j] != '.'){
+                grid[curX + i][curY + j] = curBlock[i][j];
+            }
         }
     }
 }
 
 void update(){
-    return ;
+    char grid2[21][11];
+
+    for(int i = 0; i < 21; i++){
+        for(int j = 0; j < 11; j++){
+            grid2[i][j] = grid[i][j];
+        }
+    }
+
+    int sz = curBlock.size();
+    for(int i = 0; i < sz; i++){
+        for(int j = 0; j < sz; j++){
+            if(curBlock[i][j] != '.'){
+                grid2[curX + i][curY + j] = curBlock[i][j];
+            }
+        }
+    }
+
+    for(int i = 0; i < 21; i++){
+        for(int j = 0; j < 11; j++){
+            cout << grid2[i][j];
+        }
+        cout << endl;
+    }
 }
 
 signed main(){
@@ -87,16 +144,13 @@ signed main(){
     string status = "pressed : -";
 
     drawnblock();
+    int droptimer = 0;
 
     while(true){
         cout << "\033[H";
 
-        for(int x = 0; x < 21; x++){
-            for(int y = 0; y < 11; y++){
-                cout << grid[x][y];
-            }
-            cout << "\n";
-        }
+        update();
+
         cout << scoreStr << score << "\n";
         cout << status << "\n";
 
@@ -104,7 +158,22 @@ signed main(){
         if(_kbhit()){
             char ch = _getch();
             if(ch == 'q') break;
+            if(ch == 'a' && validMove(curX, curY - 1)) curY--;
+            if(ch == 'd' && validMove(curX, curY + 1)) curY++;
+            if(ch == 's' && validMove(curX + 1, curY)) curX++; 
+            if(ch == 'r') rotate();
             status = string("pressed : ") + ch;
+        }
+
+        droptimer++;
+        if(droptimer >= 15){
+            droptimer = 0;
+            if(validMove(curX + 1, curY)){
+                curX++;
+            } else {
+                lockBlock();
+                drawnblock();
+            }
         }
         this_thread::sleep_for(chrono::milliseconds(30));
     }
