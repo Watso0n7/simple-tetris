@@ -6,6 +6,7 @@ using namespace std;
 char grid[21][11];
 int score = 0;
 int blockNum;
+bool isSettling = false;
 
 vvc curBlock;
 int curX = 0, curY = 4;
@@ -79,6 +80,7 @@ void drawnblock(){
 }
 
 void rotate(){
+    vvc prev = curBlock;
     int sz = curBlock.size();
 
     for(int i = 0; i < sz; i++){
@@ -91,6 +93,10 @@ void rotate(){
         for(int j = 0; j < sz / 2; j++){
             swap(curBlock[i][j], curBlock[i][sz - j - 1]);
         }
+    }
+
+    if(!validMove(curX, curY)){
+        curBlock = prev;
     }
 }
 
@@ -105,6 +111,47 @@ void lockBlock(){
     }
 }
 
+bool clearedlines(){
+    bool clear = false;
+    int linescleared = 0;
+
+    for(int i = 20; i >= 0; i--){
+        bool full = true;
+        for(int j = 0; j < 11; j++){
+            if(grid[i][j] == '.'){
+                full = false;
+                break;
+            }
+        }
+
+        if(full){
+            for(int j = 0; j < 11; j++){
+                grid[i][j] = '.';
+            }
+            linescleared++;
+            clear = true;
+        }
+    }
+    score += linescleared * 100;
+    return clear;
+}
+
+bool stepGravity(){
+    bool movedAny = false;
+
+    for(int r = 20; r >= 0; r--){
+        for(int c = 0; c < 11; c++){
+            if(grid[r][c] != '.' && grid[r + 1][c] == '.'){
+                grid[r + 1][c] = grid[r][c];
+                grid[r][c] = '.';
+                movedAny = true;
+            }
+        }
+    }
+
+    return movedAny;
+}
+
 void update(){
     char grid2[21][11];
 
@@ -114,11 +161,13 @@ void update(){
         }
     }
 
-    int sz = curBlock.size();
-    for(int i = 0; i < sz; i++){
-        for(int j = 0; j < sz; j++){
-            if(curBlock[i][j] != '.'){
-                grid2[curX + i][curY + j] = curBlock[i][j];
+    if(!isSettling){
+        int sz = curBlock.size();
+        for(int i = 0; i < sz; i++){
+            for(int j = 0; j < sz; j++){
+                if(curBlock[i][j] != '.'){
+                    grid2[curX + i][curY + j] = curBlock[i][j];
+                }
             }
         }
     }
@@ -145,6 +194,7 @@ signed main(){
 
     drawnblock();
     int droptimer = 0;
+    int settleTimer = 0;
 
     while(true){
         cout << "\033[H";
@@ -165,16 +215,35 @@ signed main(){
             status = string("pressed : ") + ch;
         }
 
-        droptimer++;
-        if(droptimer >= 15){
-            droptimer = 0;
-            if(validMove(curX + 1, curY)){
-                curX++;
-            } else {
-                lockBlock();
-                drawnblock();
+        if(!isSettling){
+            droptimer++;
+            if(droptimer >= 15){
+                droptimer = 0;
+                if(validMove(curX + 1, curY)){
+                    curX++;
+                } else {
+                    lockBlock();
+                    if(clearedlines()){
+                        isSettling = true;
+                        settleTimer = 0;
+                    } else {
+                        drawnblock();
+                    }
+                }
+            }
+        } else {
+            settleTimer++;
+            if(settleTimer >= 5){
+                settleTimer = 0;
+                if(!stepGravity()){
+                    if(!clearedlines()){
+                        isSettling = false;
+                        drawnblock();
+                    }
+                }
             }
         }
+
         this_thread::sleep_for(chrono::milliseconds(30));
     }
     cout << "\033[?25h";
